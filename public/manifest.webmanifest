@@ -1,0 +1,13 @@
+{
+  "name": "Un día para ti",
+  "short_name": "Un día para ti",
+  "start_url": "/cumpleanera",
+  "display": "standalone",
+  "background_color": "#FAF4EC",
+  "theme_color": "#B97D8A",
+  "lang": "es-MX",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

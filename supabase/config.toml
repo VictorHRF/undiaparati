@@ -1,0 +1,26 @@
+# Configuración mínima para la CLI de Supabase (opcional: `supabase start` en local).
+project_id = "un-dia-para-ti"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = true
+
+[storage]
+enabled = true
+file_size_limit = "10MiB"
+
+[auth]
+# La aplicación NO usa Supabase Auth.
+enabled = false
