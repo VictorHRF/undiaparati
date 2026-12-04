@@ -46,6 +46,9 @@ export type GiftStatus = 'LOCKED' | 'UNLOCKED' | 'RECEIVED'
 
 export type WildcardPool = 'outdoor' | 'lunch'
 
+/** Número de tarjetas misteriosas por selección (desayuno, rondas en casa, postre). */
+export const MYSTERY_CARD_COUNT = 3
+
 // ───────────────────────── Estado dinámico (JSONB) ─────────────────────────
 
 export interface ChapterProgress {
@@ -80,6 +83,26 @@ export interface FoodChoiceState {
   /** Historial de opciones elegidas (incluye cambios con comodín). */
   history: FoodOptionId[]
   wildcards: WildcardState
+}
+
+/** Una ronda del capítulo en casa: tarjeta elegida y actividad sorteada por el servidor. */
+export interface HomeRoundRecord {
+  /** 1, 2 o 3 (actividades de casa ya terminadas + 1 al momento del sorteo). */
+  round: number
+  cardIndex: number
+  activityId: HomeActivityId
+  revealedAt: string | null
+}
+
+/**
+ * Tarjetas misteriosas elegidas. Opcional: los estados creados antes de esta
+ * función no lo tienen y se completa la primera vez que se usa.
+ */
+export interface MysteryState {
+  breakfastCard: number | null
+  dessertCard: number | null
+  /** Orden real de las rondas en casa. */
+  homeRounds: HomeRoundRecord[]
 }
 
 export interface GiftProgress {
@@ -123,6 +146,8 @@ export interface AdventureState {
   settings: OrganizerSettings
   /** Se incrementa con el reinicio completo; invalida fotos pendientes antiguas. */
   memoryEpoch: number
+  /** Tarjetas misteriosas (desayuno, rondas en casa y postre). */
+  mystery?: MysteryState
 }
 
 // ───────────────────────── Acciones ─────────────────────────
@@ -131,8 +156,11 @@ export type ActionSource = 'participant' | 'admin'
 
 export type AdventureAction =
   | { type: 'START_ADVENTURE' }
-  | { type: 'REVEAL_FIXED_ACTIVITY'; activityId: FixedActivityId }
+  | { type: 'REVEAL_FIXED_ACTIVITY'; activityId: FixedActivityId; /** Solo desayuno y postre (0–2). */ cardIndex?: number }
+  /** Elección directa (compatibilidad); la cumpleañera usa DRAW_HOME_ACTIVITY. */
   | { type: 'SELECT_HOME_ACTIVITY'; activityId: HomeActivityId }
+  /** Sortea en el servidor una actividad pendiente de casa al elegir una tarjeta. */
+  | { type: 'DRAW_HOME_ACTIVITY'; cardIndex: number }
   | { type: 'COMPLETE_ACTIVITY'; activityId: ActivityId }
   | { type: 'REVEAL_RANDOM_CARD'; index: number }
   | { type: 'SELECT_REVEALED_OPTION'; optionId: OutdoorOptionId }

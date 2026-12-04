@@ -12,7 +12,9 @@ import { ConfirmationDialog } from '../common/ConfirmationDialog'
 import { Notice } from '../common/States'
 import { celebrate } from '../common/celebrate'
 import { ArtOrPhoto, Illustration } from '../illustrations/Illustration'
-import { ChapterShell, DetailsBlock, ErrorLine, FlipCard, MysteryFace, Paragraphs, PhotoPrompt, WildcardCounter } from '../adventure/pieces'
+import { ChapterShell, DetailsBlock, ErrorLine, FlipCard, Paragraphs, PhotoPrompt, WildcardCounter } from '../adventure/pieces'
+import { MysteryCardFace } from '../mystery/MysteryCardFace'
+import { outdoorCardLooks } from '../../config/mysteryCards'
 import { ChapterDone } from './ChapterDone'
 
 function wildcardPhrase(n: number) {
@@ -159,7 +161,13 @@ export function RandomChapter({ state }: { state: AdventureState }) {
                   <FlipCard
                     flipped={card.revealed}
                     minHeight="min-h-48"
-                    front={<MysteryFace small hint={state.settings.showHintsBeforeReveal ? opt.hint : null} />}
+                    front={
+                      <MysteryCardFace
+                        {...outdoorCardLooks[card.index % outdoorCardLooks.length]}
+                        hint={state.settings.showHintsBeforeReveal ? opt.hint : null}
+                        size="sm"
+                      />
+                    }
                     back={
                       <div className={`card relative flex h-full flex-col items-center justify-center gap-1 p-3 text-center ${card.disabled ? 'opacity-50' : ''}`}>
                         <Illustration name={opt.illustration} className="h-20 w-20" />

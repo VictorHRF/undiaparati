@@ -13,6 +13,7 @@
  *  - Reconciliación al recuperar internet, al volver a la pestaña, al
  *    reconectar Realtime y cada 60 s.
  */
+import { HOME_ACTIVITY_IDS } from '../types/adventure'
 import type {
   ActionSource,
   Adventure,
@@ -63,6 +64,7 @@ export interface DispatchResult {
 }
 
 const DECISION_ACTIONS = new Set<AdventureAction['type']>([
+  'DRAW_HOME_ACTIVITY',
   'REVEAL_RANDOM_CARD',
   'SELECT_REVEALED_OPTION',
   'CONFIRM_OUTDOOR_SELECTION',
@@ -78,6 +80,9 @@ const DECISION_ACTIONS = new Set<AdventureAction['type']>([
 /** Parte del estado que el usuario «vio» al decidir. Si cambia, hay que reconfirmar. */
 export function relevantSlice(action: AdventureAction, s: AdventureState): string {
   switch (action.type) {
+    case 'DRAW_HOME_ACTIVITY':
+      // Si otra acción ya sorteó o cambió las actividades pendientes, no se reintenta a ciegas.
+      return JSON.stringify([s.currentActivityId, s.chapters.home.status, HOME_ACTIVITY_IDS.map((a) => s.activities[a].status)])
     case 'REVEAL_RANDOM_CARD':
     case 'SELECT_REVEALED_OPTION':
     case 'CONFIRM_OUTDOOR_SELECTION':
@@ -95,6 +100,10 @@ export function relevantSlice(action: AdventureAction, s: AdventureState): strin
 }
 
 const BENIGN = new Set(['ALREADY_DONE'])
+
+/** El error no requiere mensaje: la pantalla se actualiza sola con el estado vigente. */
+const isBenign = (code: string, action: AdventureAction) =>
+  BENIGN.has(code) || (action.type === 'DRAW_HOME_ACTIVITY' && code === 'ACTIVITY_IN_PROGRESS')
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export class AdventureStore {
@@ -309,7 +318,7 @@ export class AdventureStore {
       await this.refresh({ quiet: true })
       localError = this.snap.state ? validateAction(this.snap.state, action) : localError
       if (localError) {
-        return { ok: false, code: localError.code, message: friendlyError(localError.code), benign: BENIGN.has(localError.code) }
+        return { ok: false, code: localError.code, message: friendlyError(localError.code), benign: isBenign(localError.code, action) }
       }
     }
 
@@ -349,12 +358,12 @@ export class AdventureStore {
           if (stillValid && sameView) continue // seguro reintentar con la versión nueva
           if (!stillValid) {
             const err = validateAction(latest, action)!
-            return { ok: false, code: err.code, message: friendlyError(err.code), benign: BENIGN.has(err.code) }
+            return { ok: false, code: err.code, message: friendlyError(err.code), benign: isBenign(err.code, action) }
           }
           return { ok: false, code: 'STALE', message: friendlyError('STALE') }
         }
         const code = res.error ?? 'UNKNOWN'
-        return { ok: false, code, message: res.message && this.source === 'admin' ? res.message : friendlyError(code), benign: BENIGN.has(code) }
+        return { ok: false, code, message: res.message && this.source === 'admin' ? res.message : friendlyError(code), benign: isBenign(code, action) }
       }
     } finally {
       this.set({ saving: false })

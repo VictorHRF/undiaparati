@@ -2,12 +2,12 @@ import { useEffect } from 'react'
 import { Link } from 'react-router'
 import { useAdventure } from '../../hooks/useAdventure'
 import { chapterById } from '../../config/chapters'
-import { activityDisplayName, completedChapterCount, progressPercent, receivedGiftCount } from '../../domain/adventureSelectors'
+import { activityDisplayName, completedChapterCount, homeRoundsView, progressPercent, receivedGiftCount } from '../../domain/adventureSelectors'
 import { LoadingScreen, ErrorState, ProgressBar, Notice } from '../../components/common/States'
 import { syncLabels } from '../../components/common/ConnectionIndicator'
 import { AdminActionButton, EventList, Panel, Stat, StatusBadge } from '../../components/admin/adminPieces'
 import { WildcardManager } from '../../components/admin/WildcardManager'
-import { outdoorOptions, foodOptions } from '../../config/activities'
+import { outdoorOptions, foodOptions, homeActivities } from '../../config/activities'
 
 const fmt = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'medium' })
 
@@ -23,6 +23,7 @@ export function DashboardPage() {
   }
   const current = chapterById[state.currentChapterId]
   const currentActivity = state.currentActivityId
+  const home = homeRoundsView(state)
 
   return (
     <div className="flex flex-col gap-4">
@@ -43,6 +44,11 @@ export function DashboardPage() {
           <Stat label="Actividad en curso" value={currentActivity ? activityDisplayName(state, currentActivity) : 'Ninguna'} />
           <Stat label="Capítulos" value={`${completedChapterCount(state)} / 7`} />
           <Stat label="Regalos recibidos" value={`${receivedGiftCount(state)} / 5`} />
+          <Stat
+            label="Casa"
+            value={home.currentRound ? `Ronda ${home.currentRound} de 3` : 'Terminado'}
+            sub={home.pending.length ? `Pendientes: ${home.pending.map((a) => homeActivities[a].name).join(', ')}` : home.rounds.length ? `Orden: ${home.rounds.map((r) => homeActivities[r.activityId].name).join(' → ')}` : undefined}
+          />
           <Stat label="Exterior" value={state.outdoor.selected ? outdoorOptions[state.outdoor.selected].name : '—'} sub={state.outdoor.confirmed ? 'Confirmada' : `${state.outdoor.revealed.length} cartas reveladas`} />
           <Stat label="Comida" value={state.lunch.selected ? foodOptions[state.lunch.selected].name : '—'} sub={state.lunch.confirmed ? 'Confirmada' : state.lunch.selected ? 'Sin confirmar' : ''} />
           <Stat label="Fotografías" value={memories.length} sub={pendingUploads.length ? `${pendingUploads.length} pendientes aquí` : undefined} />

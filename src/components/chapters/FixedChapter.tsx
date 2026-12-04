@@ -5,12 +5,17 @@ import { isDoneStatus } from '../../domain/adventureRules'
 import { useAction } from '../../hooks/useAdventure'
 import { useLocalStep } from '../../hooks/useLocalStep'
 import { Button } from '../common/Button'
-import { celebrate } from '../common/celebrate'
+import { celebrate, celebrateAfterReveal } from '../common/celebrate'
 import { ArtOrPhoto } from '../illustrations/Illustration'
-import { ChapterShell, ErrorLine, FlipCard, MysteryFace, PhotoPrompt } from '../adventure/pieces'
+import { ChapterShell, ErrorLine, PhotoPrompt } from '../adventure/pieces'
+import { MysteryCardSelector } from '../mystery/MysteryCardSelector'
+import { breakfastCards, dessertCards } from '../../config/mysteryCards'
 import { ChapterDone } from './ChapterDone'
 
-/** Capítulos 2 y 6: una sola actividad fija que se revela con una tarjeta misteriosa. */
+/**
+ * Capítulos 2 y 6: tres tarjetas misteriosas distintas que llevan a la misma
+ * actividad fija (FIXED_OUTCOME). La tarjeta elegida se guarda en Supabase.
+ */
 export function FixedChapter({ state, activityId }: { state: AdventureState; activityId: 'breakfast' | 'dessert' }) {
   const cfg = fixedActivities[activityId]
   const text = messages[activityId]
@@ -38,14 +43,31 @@ export function FixedChapter({ state, activityId }: { state: AdventureState; act
     )
   }
 
+  const cards = activityId === 'breakfast' ? breakfastCards : dessertCards
+  const selectedIndex = state.mystery?.[activityId === 'breakfast' ? 'breakfastCard' : 'dessertCard'] ?? null
+
   return (
     <ChapterShell chapterId={cfg.chapterId}>
-      {!revealed && <p className="font-serif text-lg leading-relaxed text-plum text-balance">{text.intro}</p>}
-      <FlipCard
-        flipped={revealed}
-        minHeight="min-h-[22rem]"
-        front={<MysteryFace label="Una sorpresa para ti" hint={activityId === 'breakfast' ? 'Algo delicioso te espera…' : 'Algo dulce te espera…'} />}
-        back={
+      {!revealed && (
+        <>
+          <p className="font-serif text-lg leading-relaxed text-plum text-balance">{text.intro}</p>
+          <p className="text-center text-sm font-medium text-rose-deep">{text.pickHint}</p>
+        </>
+      )}
+      <MysteryCardSelector
+        kind="FIXED_OUTCOME"
+        cards={cards}
+        revealed={revealed}
+        selectedIndex={selectedIndex}
+        pending={pending}
+        testIdPrefix={`${activityId}-card`}
+        ariaLabel="Elige una tarjeta"
+        onSelect={async (cardIndex) => {
+          const res = await run({ type: 'REVEAL_FIXED_ACTIVITY', activityId, cardIndex })
+          if (res.ok) celebrateAfterReveal('small')
+          return res.ok
+        }}
+        reveal={
           <div className="card flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
             <ArtOrPhoto imageUrl={cfg.imageUrl} illustration={cfg.illustration} alt={cfg.revealTitle} className="h-36 w-36" />
             <h2 className="text-2xl text-plum text-balance">{cfg.revealTitle}</h2>
@@ -53,19 +75,7 @@ export function FixedChapter({ state, activityId }: { state: AdventureState; act
           </div>
         }
       />
-      {!revealed ? (
-        <Button
-          size="lg"
-          block
-          loading={pending}
-          onClick={async () => {
-            const res = await run({ type: 'REVEAL_FIXED_ACTIVITY', activityId })
-            if (res.ok) celebrate('small')
-          }}
-        >
-          {text.button}
-        </Button>
-      ) : (
+      {revealed && (
         <Button
           size="lg"
           variant="gold"

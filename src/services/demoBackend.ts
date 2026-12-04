@@ -110,7 +110,12 @@ export class DemoBackend implements AdventureBackend {
       }
       const updated: DemoSnapshot = { state: next, version: snap.version + 1, updatedAt: now }
       write('snapshot', updated)
-      this.pushEvent({ actionId: req.actionId, eventType: req.type, payload: req.payload, source: req.source, stateVersion: updated.version })
+      // Igual que apply_action en SQL: el resultado del sorteo queda en el historial.
+      const payload =
+        req.type === 'DRAW_HOME_ACTIVITY'
+          ? { ...req.payload, _result: { activityId: next.currentActivityId, round: next.mystery?.homeRounds.at(-1)?.round ?? null } }
+          : req.payload
+      this.pushEvent({ actionId: req.actionId, eventType: req.type, payload, source: req.source, stateVersion: updated.version })
       this.emit('state', updated)
       return { ok: true, duplicate: false, ...updated }
     })

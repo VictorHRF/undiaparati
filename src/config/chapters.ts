@@ -44,7 +44,7 @@ export const chapters: ChapterConfig[] = [
     number: 3,
     title: 'Nuestro pequeño mundo',
     mysteryTitle: 'Tres pequeñas aventuras',
-    teaser: 'Tú eliges el orden. Cada una esconde un regalo.',
+    teaser: 'Tres rondas de tarjetas. Cada aventura esconde un regalo.',
     type: 'FREE_ORDER',
     time: '10:15',
     activities: ['ping-pong', 'massage', 'mario-kart'],

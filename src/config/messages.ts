@@ -19,12 +19,16 @@ export const messages = {
   },
   breakfast: {
     intro: 'La primera aventura de hoy comienza con algo delicioso, preparado especialmente para ti.',
+    pickHint: 'Elige una de estas tarjetas para descubrir cómo empieza tu día.',
     button: 'Descubrir mi desayuno',
     finishButton: 'Hemos terminado el desayuno',
   },
   home: {
     intro:
-      'Tres pequeñas aventuras te esperan aquí, en nuestro pequeño mundo. Las haremos todas, pero tú decides el orden.',
+      'Tres pequeñas aventuras te esperan aquí, en nuestro pequeño mundo. Las viviremos todas, pero cada tarjeta guarda un secreto: deja que ellas decidan el orden.',
+    /** {round} y {total} se sustituyen por la ronda actual y el total. */
+    roundLabel: 'Ronda {round} de {total}',
+    pickHint: 'Elige una tarjeta para descubrir nuestra siguiente aventura.',
     rewardHint: 'Al terminarla, hay una recompensa esperándote.',
     finishButton: '¡Terminamos!',
     chapterDone: '¡Completaste las tres aventuras de casa! Es hora de salir a descubrir Cuernavaca.',
@@ -45,12 +49,15 @@ export const messages = {
   },
   lunch: {
     intro: ['Después de tantas aventuras, es momento de recuperar energías.', 'Hoy tú decides qué se nos antoja comer.'],
+    pickHint: 'Cada tarjeta esconde un antojo distinto. Guíate por su pista y elige una.',
+    changeHint: 'Elige otra tarjeta. Tu comodín solo se usará si confirmas el cambio.',
     confirmButton: '¡Esto se me antoja!',
     finishButton: 'Terminamos de comer',
     disabledSelected: 'Esa opción ya no está disponible. Puedes elegir otra sin gastar tu comodín.',
   },
   dessert: {
     intro: 'Siempre hay espacio para algo dulce, especialmente cuando estamos celebrando a alguien tan especial.',
+    pickHint: 'Elige una tarjeta. Detrás de ella se esconde un pequeño antojo.',
     button: 'Descubrir mi postre',
     finishButton: 'Terminamos el postre',
   },

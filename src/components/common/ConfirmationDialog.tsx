@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { Button } from './Button'
 
@@ -43,7 +44,9 @@ export function ConfirmationDialog({
     }
   }, [open, loading, onCancel])
 
-  return (
+  // Portal: <main> crea su propio contexto de apilamiento (z-10) y la barra de
+  // navegación inferior (z-40) tapaba los botones de la hoja en móviles.
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -79,6 +82,7 @@ export function ConfirmationDialog({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   )
 }

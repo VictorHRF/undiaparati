@@ -1,5 +1,6 @@
 import {
   ACTIVITY_IDS,
+  type MysteryState,
   CHAPTER_IDS,
   GIFT_IDS,
   type ActivityProgress,
@@ -8,6 +9,10 @@ import {
   type GiftProgress,
 } from '../types/adventure'
 import { adventureConfig } from '../config/adventure'
+
+export function createInitialMystery(): MysteryState {
+  return { breakfastCard: null, dessertCard: null, homeRounds: [] }
+}
 
 /**
  * Estado inicial de una aventura.
@@ -59,5 +64,6 @@ export function createInitialState(): AdventureState {
     disabledFoodOptions: [],
     settings: { showHintsBeforeReveal: true, activityDetails: {} },
     memoryEpoch: 0,
+    mystery: createInitialMystery(),
   }
 }

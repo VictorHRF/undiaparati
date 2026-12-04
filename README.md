@@ -90,6 +90,7 @@ npm run validate      # typecheck + lint + test + build
    2. `supabase/migrations/20261202000200_rpc.sql`: reglas y funciones RPC.
    3. `supabase/migrations/20261202000300_storage.sql`: bucket privado `birthday-memories` y sus políticas.
    4. `supabase/migrations/20261202000400_realtime.sql`: publicación Realtime.
+   5. `supabase/migrations/20261204000100_mystery_cards.sql`: tarjetas misteriosas (sorteo atómico de las rondas en casa y tarjeta elegida en desayuno/postre). Es incremental e idempotente: no modifica tablas ni datos existentes.
 3. **Crea los datos iniciales** ejecutando `supabase/seed.sql` (es idempotente). Al final muestra dos UUID:
    - `is_test = false` es la aventura **REAL**.
    - `is_test = true` es la aventura de **PRUEBAS**. Tiene una franja amarilla en `/admin`.

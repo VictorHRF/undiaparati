@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  MYSTERY_CARD_COUNT,
   ACTIVITY_IDS,
   CHAPTER_IDS,
   FOOD_OPTION_IDS,
@@ -20,6 +21,23 @@ const wildcards = z.object({ granted: z.number().int().min(0).max(99), used: z.n
 function record<K extends readonly [string, ...string[]], V extends z.ZodType>(keys: K, value: V) {
   return z.object(Object.fromEntries(keys.map((k) => [k, value])) as { [P in K[number]]: V })
 }
+
+const cardIndex = z.number().int().min(0).max(MYSTERY_CARD_COUNT - 1)
+
+const mystery = z.object({
+  breakfastCard: cardIndex.nullable(),
+  dessertCard: cardIndex.nullable(),
+  homeRounds: z
+    .array(
+      z.object({
+        round: z.number().int().min(1).max(10),
+        cardIndex,
+        activityId: z.enum(HOME_ACTIVITY_IDS),
+        revealedAt: ts,
+      }),
+    )
+    .max(20),
+})
 
 const details = z.object({
   venue: z.string().max(300).optional(),
@@ -75,6 +93,8 @@ export const adventureStateSchema = z
       activityDetails: z.partialRecord(z.enum([...OUTDOOR_OPTION_IDS, ...FOOD_OPTION_IDS]), details),
     }),
     memoryEpoch: z.number().int().min(0),
+    /** Opcional: los estados anteriores a las tarjetas misteriosas no lo tienen. */
+    mystery: mystery.optional(),
   })
   .superRefine((s, ctx) => {
     if (s.outdoor.wildcards.used > s.outdoor.wildcards.granted || s.lunch.wildcards.used > s.lunch.wildcards.granted) {

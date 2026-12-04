@@ -108,3 +108,47 @@ export const adminJourney: Step[] = [
   { type: 'ADMIN_RESET_PROGRESS' },
   { type: 'START_ADVENTURE' },
 ]
+
+/** Tarjetas misteriosas: desayuno, tres rondas sorteadas en casa y postre (con errores intercalados). */
+export const mysteryJourney: Step[] = [
+  { type: 'DRAW_HOME_ACTIVITY', cardIndex: 0 }, // NOT_STARTED
+  { type: 'START_ADVENTURE' },
+  { type: 'REVEAL_FIXED_ACTIVITY', activityId: 'breakfast', cardIndex: 3 }, // INVALID_ACTION (fuera de rango)
+  { type: 'REVEAL_FIXED_ACTIVITY', activityId: 'breakfast', cardIndex: 2 },
+  { type: 'REVEAL_FIXED_ACTIVITY', activityId: 'breakfast', cardIndex: 0 }, // ALREADY_DONE (no se repite)
+  { type: 'DRAW_HOME_ACTIVITY', cardIndex: 1 }, // CHAPTER_LOCKED
+  { type: 'COMPLETE_ACTIVITY', activityId: 'breakfast' },
+  { type: 'DRAW_HOME_ACTIVITY', cardIndex: -1 }, // INVALID_ACTION
+  { type: 'DRAW_HOME_ACTIVITY', cardIndex: 1.5 }, // INVALID_ACTION
+  { type: 'DRAW_HOME_ACTIVITY', cardIndex: 1 }, // ronda 1
+  { type: 'DRAW_HOME_ACTIVITY', cardIndex: 2 }, // ACTIVITY_IN_PROGRESS (pulsación doble / otro teléfono)
+  (s) => ({ type: 'COMPLETE_ACTIVITY', activityId: s.currentActivityId! }),
+  (s) => ({ type: 'RECEIVE_GIFT', giftId: giftFor(s.home.order[0]) }),
+  { type: 'DRAW_HOME_ACTIVITY', cardIndex: 0 }, // ronda 2
+  (s) => ({ type: 'COMPLETE_ACTIVITY', activityId: s.currentActivityId! }),
+  (s) => ({ type: 'RECEIVE_GIFT', giftId: giftFor(s.home.order[1]) }),
+  { type: 'DRAW_HOME_ACTIVITY', cardIndex: 2 }, // ronda 3: única pendiente
+  (s) => ({ type: 'COMPLETE_ACTIVITY', activityId: s.currentActivityId! }),
+  (s) => ({ type: 'RECEIVE_GIFT', giftId: giftFor(s.home.order[2]) }),
+  { type: 'DRAW_HOME_ACTIVITY', cardIndex: 0 }, // ALREADY_DONE (capítulo terminado)
+  { type: 'ADMIN_SKIP_CHAPTER', chapterId: 'outdoor' },
+  { type: 'ADMIN_SKIP_CHAPTER', chapterId: 'lunch' },
+  { type: 'REVEAL_FIXED_ACTIVITY', activityId: 'dessert', cardIndex: 1 },
+  { type: 'COMPLETE_ACTIVITY', activityId: 'dessert' },
+  { type: 'REVEAL_FIXED_ACTIVITY', activityId: 'final', cardIndex: 0 }, // INVALID_ACTION (el final no usa tarjetas)
+  { type: 'REVEAL_FIXED_ACTIVITY', activityId: 'final' },
+]
+
+/** Rondas con intervención administrativa: omitir la actividad sorteada y seguir sorteando. */
+export const mysteryAdminJourney: Step[] = [
+  { type: 'START_ADVENTURE' },
+  { type: 'REVEAL_FIXED_ACTIVITY', activityId: 'breakfast' }, // sin tarjeta (cliente anterior): sigue funcionando
+  { type: 'COMPLETE_ACTIVITY', activityId: 'breakfast' },
+  { type: 'DRAW_HOME_ACTIVITY', cardIndex: 2 },
+  (s) => ({ type: 'ADMIN_SKIP_ACTIVITY', activityId: s.currentActivityId! }),
+  { type: 'DRAW_HOME_ACTIVITY', cardIndex: 0 }, // ronda 2 (una omitida cuenta como terminada)
+  (s) => ({ type: 'ADMIN_COMPLETE_ACTIVITY', activityId: s.currentActivityId! }),
+  { type: 'SELECT_HOME_ACTIVITY', activityId: 'massage' }, // compatibilidad: elección directa
+  { type: 'ADMIN_RESET_PROGRESS' },
+  { type: 'START_ADVENTURE' },
+]

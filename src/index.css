@@ -29,6 +29,7 @@
   --animate-float: float 6s ease-in-out infinite;
   --animate-glow: glow 2.4s ease-in-out infinite;
   --animate-wiggle: wiggle 1.8s ease-in-out infinite;
+  --animate-twinkle: twinkle 2.6s ease-in-out infinite;
 
   @keyframes float {
     0%, 100% { transform: translateY(0); }
@@ -37,6 +38,10 @@
   @keyframes glow {
     0%, 100% { box-shadow: 0 0 0 0 rgb(185 125 138 / 0.35); }
     50% { box-shadow: 0 0 0 10px rgb(185 125 138 / 0); }
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.35; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1.15); }
   }
   @keyframes wiggle {
     0%, 100% { transform: rotate(0deg); }

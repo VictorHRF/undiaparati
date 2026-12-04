@@ -14,6 +14,7 @@ import {
   FOOD_OPTION_IDS,
   GIFT_IDS,
   HOME_ACTIVITY_IDS,
+  MYSTERY_CARD_COUNT,
   OUTDOOR_OPTION_IDS,
   type ActivityId,
   type ActivityStatus,
@@ -25,9 +26,10 @@ import {
   type FoodOptionId,
   type GiftId,
   type HomeActivityId,
+  type MysteryState,
   type OutdoorOptionId,
 } from '../types/adventure'
-import { createInitialState } from './initialState'
+import { createInitialMystery, createInitialState } from './initialState'
 import { parseAdventureState } from './stateSchema'
 
 export class DomainError extends Error {
@@ -44,6 +46,8 @@ export interface TransitionContext {
   now: string
   /** Baraja las opciones exteriores. Por defecto Fisher-Yates con Math.random. */
   shuffle?: (ids: OutdoorOptionId[]) => OutdoorOptionId[]
+  /** Elige la actividad de casa sorteada entre las pendientes. Por defecto Math.random. */
+  pickHome?: (pending: HomeActivityId[]) => HomeActivityId
 }
 
 // ───────────────────────── Relaciones estáticas (contrato con SQL) ─────────────────────────
@@ -185,6 +189,23 @@ function finalizeActivity(s: AdventureState, activityId: ActivityId, status: 'CO
   }
 }
 
+const isCardIndex = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < MYSTERY_CARD_COUNT
+
+/** Completa `mystery` en estados creados antes de las tarjetas misteriosas. */
+function ensureMystery(s: AdventureState): MysteryState {
+  if (!s.mystery) s.mystery = createInitialMystery()
+  return s.mystery
+}
+
+/** Actividades de casa que todavía pueden sortearse (ni terminadas ni en curso). */
+export function pendingHomeActivities(s: AdventureState): HomeActivityId[] {
+  return HOME_ACTIVITY_IDS.filter((id) => {
+    const st = s.activities[id].status
+    return !isDoneStatus(st) && st !== 'IN_PROGRESS'
+  })
+}
+
 function addUnique<T>(list: T[], value: T) {
   if (!list.includes(value)) list.push(value)
 }
@@ -229,6 +250,27 @@ export function applyAction(state: AdventureState, action: AdventureAction, ctx:
       requireNoCurrentActivity(s)
       startActivity(s, id, ctx)
       if (id === 'final') unlockGift(s, 'final-gift', ctx)
+      // Tarjeta misteriosa elegida (opcional; se valida al final igual que en SQL).
+      if (a.cardIndex !== undefined && a.cardIndex !== null) {
+        if ((id !== 'breakfast' && id !== 'dessert') || !isCardIndex(a.cardIndex)) fail('INVALID_ACTION', 'Tarjeta inválida.')
+        ensureMystery(s)[id === 'breakfast' ? 'breakfastCard' : 'dessertCard'] = a.cardIndex as number
+      }
+      return s
+    }
+
+    case 'DRAW_HOME_ACTIVITY': {
+      requireStarted(s)
+      if (!isCardIndex(a.cardIndex)) fail('INVALID_ACTION', 'Tarjeta inválida.')
+      requireAccessible(s, 'home')
+      requireNoCurrentActivity(s)
+      const pending = pendingHomeActivities(s)
+      if (pending.length === 0) fail('ALREADY_DONE', 'Las tres aventuras ya se descubrieron.')
+      const pick = ctx.pickHome ?? ((ids: HomeActivityId[]) => ids[Math.floor(Math.random() * ids.length)])
+      const id = pick(pending)
+      if (!pending.includes(id)) fail('INVALID_STATE', 'Sorteo inválido.')
+      const round = HOME_ACTIVITY_IDS.filter((x) => isDoneStatus(s.activities[x].status)).length + 1
+      startActivity(s, id, ctx)
+      ensureMystery(s).homeRounds.push({ round, cardIndex: action.cardIndex, activityId: id, revealedAt: ctx.now })
       return s
     }
 

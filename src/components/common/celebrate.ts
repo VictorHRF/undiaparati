@@ -30,3 +30,9 @@ export function celebrate(kind: 'small' | 'big' | 'hearts' = 'small') {
     /* la celebración nunca debe romper el flujo */
   }
 }
+
+/** Confeti cuando termina el giro de una tarjeta misteriosa (~1,2 s). */
+export function celebrateAfterReveal(kind: 'small' | 'big' | 'hearts' = 'small') {
+  if (reduced()) return
+  setTimeout(() => celebrate(kind), 1200)
+}

@@ -123,7 +123,9 @@ export function describeEvent(ev: AdventureEvent): string {
     case 'START_ADVENTURE':
       return 'Comenzó la aventura (ramo y tarjeta recibidos)'
     case 'REVEAL_FIXED_ACTIVITY':
-      return `Reveló: ${name(p.activityId)}`
+      return `Reveló: ${name(p.activityId)}${typeof p.cardIndex === 'number' ? ` (tarjeta ${p.cardIndex + 1})` : ''}`
+    case 'DRAW_HOME_ACTIVITY':
+      return `${r.round ? `Ronda ${String(r.round)}: ` : ''}tarjeta ${Number(p.cardIndex) + 1} reveló ${r.activityId ? name(r.activityId) : 'una actividad en casa'}`
     case 'SELECT_HOME_ACTIVITY':
       return `Eligió la actividad en casa: ${name(p.activityId)}`
     case 'COMPLETE_ACTIVITY':

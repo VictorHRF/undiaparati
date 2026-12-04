@@ -15,7 +15,7 @@ import { applyAction, DomainError } from '../domain/adventureRules'
 import { createInitialState } from '../domain/initialState'
 import { parseAdventureState } from '../domain/stateSchema'
 import type { AdventureAction, AdventureState } from '../types/adventure'
-import { adminJourney, fullJourney, resolveStep, toOutdoor, type Step } from './scenarios'
+import { adminJourney, fullJourney, mysteryAdminJourney, mysteryJourney, resolveStep, toOutdoor, type Step } from './scenarios'
 
 const root = join(__dirname, '..', '..', 'supabase')
 
@@ -59,10 +59,6 @@ async function currentRow() {
   return res.rows[0]
 }
 
-async function resetAdventure() {
-  await db.query('update public.adventure_state set state = public.udpt_initial_state() where adventure_id = $1', [adventureId])
-}
-
 /** Sustituye marcas de tiempo por un indicador para comparar estructuras. */
 function normalize(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(normalize)
@@ -76,9 +72,9 @@ function normalize(value: unknown): unknown {
   return value
 }
 
-async function runParity(steps: Step[]) {
-  await resetAdventure()
-  let tsState = createInitialState()
+async function runParity(steps: Step[], initial: AdventureState = createInitialState()) {
+  await db.query('update public.adventure_state set state = $2 where adventure_id = $1', [adventureId, JSON.stringify(initial)])
+  let tsState = structuredClone(initial)
   const codes: string[] = []
   for (const step of steps) {
     const action = resolveStep(step, tsState)
@@ -86,7 +82,12 @@ async function runParity(steps: Step[]) {
     const sql = await rpc(type, payload)
     let tsError: string | null = null
     try {
-      tsState = applyAction(tsState, action, { now: new Date().toISOString(), shuffle: () => [...sql.state!.outdoor.deck] })
+      tsState = applyAction(tsState, action, {
+        now: new Date().toISOString(),
+        shuffle: () => [...sql.state!.outdoor.deck],
+        // El sorteo en casa lo decide el servidor: TS reproduce su resultado.
+        pickHome: (pending) => sql.state!.mystery?.homeRounds.at(-1)?.activityId ?? pending[0],
+      })
     } catch (e) {
       tsError = (e as DomainError).code
     }
@@ -161,6 +162,90 @@ describe('Paridad reductor TS ↔ PL/pgSQL', () => {
     await rpc('REVEAL_RANDOM_CARD', { index: 0 })
     await rpc('ADMIN_SET_OPTION_ENABLED', { kind: 'outdoor', optionId: 'bowling', enabled: false })
     expect((await currentRow()).state.outdoor.deck).toEqual(before)
+  })
+})
+
+describe('Tarjetas misteriosas (paridad y sorteo atómico)', () => {
+  it('desayuno, tres rondas en casa y postre con errores intercalados', async () => {
+    const codes = await runParity(mysteryJourney)
+    expect(codes).toEqual([
+      'NOT_STARTED', 'INVALID_ACTION', 'ALREADY_DONE', 'CHAPTER_LOCKED', 'INVALID_ACTION', 'INVALID_ACTION',
+      'ACTIVITY_IN_PROGRESS', 'ALREADY_DONE', 'INVALID_ACTION',
+    ])
+    const { state } = await currentRow()
+    expect(state.mystery!.breakfastCard).toBe(2)
+    expect(state.mystery!.dessertCard).toBe(1)
+    const rounds = state.mystery!.homeRounds
+    expect(rounds.map((r) => [r.round, r.cardIndex])).toEqual([[1, 1], [2, 0], [3, 2]])
+    // Exactamente tres actividades distintas, en el orden real, con sus tres regalos.
+    expect(new Set(rounds.map((r) => r.activityId)).size).toBe(3)
+    expect(state.home.order).toEqual(rounds.map((r) => r.activityId))
+    expect(['board-game', 'crocs', 'mario-keychain'].every((g) => state.receivedGiftOrder.includes(g as never))).toBe(true)
+    // Ningún comodín se consumió fuera de su capítulo.
+    expect(state.outdoor.wildcards.used).toBe(0)
+    expect(state.lunch.wildcards.used).toBe(0)
+  })
+
+  it('intervención administrativa entre rondas', async () => {
+    await runParity(mysteryAdminJourney)
+  })
+
+  it('el estado de producción anterior (sin «mystery») sigue funcionando', async () => {
+    const legacy = createInitialState() as Partial<AdventureState>
+    delete legacy.mystery
+    await runParity(mysteryJourney, legacy as AdventureState)
+    expect((await currentRow()).state.mystery!.homeRounds).toHaveLength(3)
+    // Y los recorridos existentes sin tarjetas tampoco cambian.
+    await runParity(fullJourney, legacy as AdventureState)
+  })
+
+  it('el sorteo se resuelve una sola vez: dos teléfonos con la misma versión, pulsación doble y reintentos', async () => {
+    await runParity(toOutdoor([]))
+    const { version } = await currentRow()
+    const actionId = randomUUID()
+    const yani = await rpc('DRAW_HOME_ACTIVITY', { cardIndex: 0 }, { version, actionId })
+    const otherPhone = await rpc('DRAW_HOME_ACTIVITY', { cardIndex: 2 }, { version })
+    const retry = await rpc('DRAW_HOME_ACTIVITY', { cardIndex: 0 }, { version, actionId })
+    expect(yani.ok).toBe(true)
+    expect(otherPhone.error).toBe('VERSION_CONFLICT')
+    expect(retry.duplicate).toBe(true)
+    const drawn = yani.state!.currentActivityId
+    expect(retry.state!.currentActivityId).toBe(drawn)
+    const again = await rpc('DRAW_HOME_ACTIVITY', { cardIndex: 1 })
+    expect(again.error).toBe('ACTIVITY_IN_PROGRESS')
+    const { state } = await currentRow()
+    expect(state.mystery!.homeRounds).toHaveLength(1)
+    expect(state.currentActivityId).toBe(drawn)
+    const ev = await db.query<{ payload: { _result: { activityId: string; round: number } } }>(
+      'select payload from public.adventure_events where action_id = $1', [actionId])
+    expect(ev.rows[0].payload._result).toEqual({ activityId: drawn, round: 1 })
+  })
+
+  it('el sorteo no siempre elige la misma actividad', async () => {
+    const seen = new Set<string>()
+    for (let i = 0; i < 25 && seen.size < 3; i++) {
+      await runParity(toOutdoor([]))
+      seen.add((await rpc('DRAW_HOME_ACTIVITY', { cardIndex: 0 })).state!.currentActivityId!)
+    }
+    expect(seen.size).toBe(3)
+  })
+
+  it('restaurar valida la clave «mystery»', async () => {
+    const bad = { ...createInitialState(), mystery: { breakfastCard: 7, dessertCard: null, homeRounds: [] } }
+    expect((await rpc('ADMIN_RESTORE_STATE', { state: bad }, { source: 'admin' })).error).toBe('INVALID_STATE')
+    const badRound = { ...createInitialState(), mystery: { breakfastCard: null, dessertCard: null, homeRounds: [{ round: 1, cardIndex: 0, activityId: 'bowling', revealedAt: null }] } }
+    expect((await rpc('ADMIN_RESTORE_STATE', { state: badRound }, { source: 'admin' })).error).toBe('INVALID_STATE')
+    const legacy = createInitialState() as Partial<AdventureState>
+    delete legacy.mystery
+    expect((await rpc('ADMIN_RESTORE_STATE', { state: legacy }, { source: 'admin' })).ok).toBe(true)
+  })
+
+  it('anon no puede ejecutar las funciones internas nuevas', async () => {
+    const res = await db.query<{ a: boolean; b: boolean; c: boolean }>(`
+      select has_function_privilege('anon', 'public.udpt_transition_v1(jsonb,text,jsonb,timestamptz)', 'execute') as a,
+             has_function_privilege('anon', 'public.udpt_ensure_mystery(jsonb)', 'execute') as b,
+             has_function_privilege('anon', 'public.apply_action(uuid,uuid,text,jsonb,integer,text)', 'execute') as c`)
+    expect(res.rows[0]).toEqual({ a: false, b: false, c: true })
   })
 })
 

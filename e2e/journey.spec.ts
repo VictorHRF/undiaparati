@@ -43,16 +43,33 @@ test('recorrido completo en móvil con sincronización a una segunda pestaña', 
 
   // Capítulo 2: desayuno
   await goChapter(page, 'breakfast')
-  await page.getByRole('button', { name: 'Descubrir mi desayuno' }).click()
+  await expect(page.getByTestId(/^breakfast-card-\d$/)).toHaveCount(3)
+  await page.getByTestId('breakfast-card-1').click()
+  await expect(page.getByRole('heading', { name: '¡Chilaquiles hechos por mí!' })).toBeVisible()
+  // recargar mantiene la actividad revelada (no vuelve a mostrar tarjetas)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '¡Chilaquiles hechos por mí!' })).toBeVisible()
+  await expect(page.getByTestId(/^breakfast-card-\d$/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Hemos terminado el desayuno' }).click()
   await skipPhotos(page)
   await expect(admin.getByText(/Completó: /).first()).toBeVisible()
 
   // Capítulo 3: tres actividades en casa en orden libre
   await goChapter(page, 'home')
-  for (let i = 0; i < 3; i++) {
-    await page.getByRole('button', { name: /^Elegir: / }).first().click()
-    await confirm(page, '¡Sí, esta!')
+  const homeNames = ['Partida de ping pong', 'Masaje relajante preparado por mí', 'Batalla de Mario Kart']
+  const seen: string[] = []
+  for (let round = 1; round <= 3; round++) {
+    await expect(page.getByText(`Ronda ${round} de 3`)).toBeVisible()
+    await expect(page.getByTestId(new RegExp(`^home-r${round}-card-\\d$`))).toHaveCount(3)
+    await page.getByTestId(`home-r${round}-card-${round % 3}`).click()
+    const heading = page.getByRole('heading', { name: new RegExp(homeNames.join('|')) })
+    await expect(heading).toBeVisible()
+    const drawn = (await heading.textContent())!.trim()
+    expect(seen).not.toContain(drawn)
+    seen.push(drawn)
+    // recargar no sortea otra actividad
+    await page.reload()
+    await expect(page.getByRole('heading', { name: drawn })).toBeVisible()
     await page.getByRole('button', { name: '¡Terminamos!' }).click()
     await openGift(page)
     await page.getByRole('button', { name: 'Continuar', exact: true }).click()
@@ -78,7 +95,20 @@ test('recorrido completo en móvil con sincronización a una segunda pestaña', 
 
   // Capítulo 5: comida
   await goChapter(page, 'lunch')
-  await page.getByRole('button', { name: /^La|^El|^Un|^Una|\./ }).first().click()
+  // antes de revelar solo hay nombres misteriosos y pistas
+  await expect(page.getByRole('button', { name: 'Un viaje inesperado. Una combinación de sabores de tierras lejanas.' })).toBeVisible()
+  await expect(page.getByText('Sushi', { exact: true })).toHaveCount(0)
+  await page.getByTestId('lunch-card-1').click()
+  await expect(page.getByRole('heading', { name: 'Sushi' })).toBeVisible()
+  // cambiar con comodín: cancelar no lo consume; confirmar revela la otra opción
+  await page.getByRole('button', { name: 'Cambiar de opción (usar comodín)' }).click()
+  await page.getByTestId('lunch-card-0').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click()
+  await expect(page.getByRole('status', { name: 'Comodín: 1 de 1' })).toBeVisible()
+  await page.getByTestId('lunch-card-0').click()
+  await confirm(page, 'Sí, usar mi comodín')
+  await expect(page.getByRole('heading', { name: 'Pizza' })).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Comodín: 0 de 1' })).toBeVisible()
   await page.getByRole('button', { name: '¡Esto se me antoja!' }).click()
   await confirm(page, '¡Sí, a comer!')
   await page.getByRole('button', { name: 'Terminamos de comer' }).click()
@@ -86,7 +116,9 @@ test('recorrido completo en móvil con sincronización a una segunda pestaña', 
 
   // Capítulo 6: postre
   await goChapter(page, 'dessert')
-  await page.getByRole('button', { name: 'Descubrir mi postre' }).click()
+  await expect(page.getByTestId(/^dessert-card-\d$/)).toHaveCount(3)
+  await page.getByTestId('dessert-card-2').click()
+  await expect(page.getByRole('heading', { name: '¡Vamos por un helado!' })).toBeVisible()
   await page.getByRole('button', { name: 'Terminamos el postre' }).click()
   await skipPhotos(page)
 

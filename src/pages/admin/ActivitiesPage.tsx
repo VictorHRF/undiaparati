@@ -5,7 +5,7 @@ import { activityLabels, foodOptions, homeActivities, outdoorOptions } from '../
 import { gifts } from '../../config/gifts'
 import { FOOD_OPTION_IDS, HOME_ACTIVITY_IDS, OUTDOOR_OPTION_IDS, type ActivityId, type AdventureState, type OptionId, type OptionKind } from '../../types/adventure'
 import { HOME_GIFTS, isDoneStatus } from '../../domain/adventureRules'
-import { activityDisplayName, resolveOption } from '../../domain/adventureSelectors'
+import { activityDisplayName, fixedCardTitle, homeRoundsView, resolveOption } from '../../domain/adventureSelectors'
 import { LoadingScreen, Notice } from '../../components/common/States'
 import { Button } from '../../components/common/Button'
 import { toast } from '../../components/common/Toaster'
@@ -29,6 +29,60 @@ function ActivityControls({ state, id }: { state: AdventureState; id: ActivityId
         confirm={{ title: `¿Omitir «${activityLabels[id]}»?`, body: 'Se marcará como omitida. Un regalo asociado NO se desbloquea automáticamente.' }}
       />
     </div>
+  )
+}
+
+const timeFmt = new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit' })
+
+/** Solo lectura: lo que eligió y descubrió con las tarjetas misteriosas. */
+function MysteryCardsPanel({ state }: { state: AdventureState }) {
+  const home = homeRoundsView(state)
+  const lunchSel = state.lunch.selected
+  return (
+    <Panel title="Tarjetas misteriosas">
+      <dl className="grid gap-2 text-sm">
+        <div className="flex flex-wrap justify-between gap-2">
+          <dt className="font-semibold text-plum">Desayuno</dt>
+          <dd className="text-plum-soft">{fixedCardTitle(state, 'breakfast') ? `«${fixedCardTitle(state, 'breakfast')}» → chilaquiles` : 'Sin elegir'}</dd>
+        </div>
+        <div className="flex flex-wrap justify-between gap-2">
+          <dt className="font-semibold text-plum">Postre</dt>
+          <dd className="text-plum-soft">{fixedCardTitle(state, 'dessert') ? `«${fixedCardTitle(state, 'dessert')}» → helado` : 'Sin elegir'}</dd>
+        </div>
+        <div className="flex flex-wrap justify-between gap-2">
+          <dt className="font-semibold text-plum">Comida</dt>
+          <dd className="text-plum-soft">
+            {lunchSel ? `«${foodOptions[lunchSel].creativeName}» → ${foodOptions[lunchSel].name}${state.lunch.confirmed ? ' (confirmada)' : ''}` : 'Sin elegir'}
+            {state.lunch.history.length > 1 && ` · historial: ${state.lunch.history.map((f) => foodOptions[f].name).join(' → ')}`}
+          </dd>
+        </div>
+      </dl>
+      <div className="mt-3 border-t border-blush/40 pt-3">
+        <p className="text-sm font-semibold text-plum">
+          Actividades en casa · {home.currentRound ? `ronda actual ${home.currentRound} de 3` : 'capítulo terminado'}
+        </p>
+        <p className="text-xs text-plum-soft">
+          En curso: {home.current ? homeActivities[home.current].name : 'ninguna'} · Pendientes:{' '}
+          {home.pending.length ? home.pending.map((a) => homeActivities[a].name).join(', ') : 'ninguna'}
+        </p>
+        {home.rounds.length === 0 ? (
+          <p className="mt-2 text-xs text-plum-soft">Todavía no se ha elegido ninguna tarjeta.</p>
+        ) : (
+          <ol className="mt-2 grid gap-1.5">
+            {home.rounds.map((r, i) => (
+              <li key={`${r.round}-${i}`} className="rounded-lg bg-cream px-3 py-2 text-sm text-plum">
+                <strong>Ronda {r.round}</strong>: tarjeta {r.cardIndex + 1} «{r.cardTitle}» → {homeActivities[r.activityId].name} <StatusBadge status={r.status} />
+                <span className="block text-xs text-plum-soft">
+                  Regalo: {gifts[r.giftId].name} ({r.giftStatus === 'RECEIVED' ? 'entregado' : r.giftStatus === 'UNLOCKED' ? 'desbloqueado' : 'bloqueado'})
+                  {r.revealedAt && ` · revelada ${timeFmt.format(new Date(r.revealedAt))}`}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
+        <p className="mt-2 text-xs text-plum-soft">El servidor sortea la actividad entre las pendientes al elegir cada tarjeta. «Completar» y «Omitir» siguen funcionando en el panel de capítulos.</p>
+      </div>
+    </Panel>
   )
 }
 
@@ -206,6 +260,8 @@ export function ActivitiesPage() {
         </ul>
         {state.home.order.length > 0 && <p className="mt-2 text-xs text-plum-soft">Orden real en casa: {state.home.order.map((a) => homeActivities[a].name).join(' → ')}</p>}
       </Panel>
+
+      <MysteryCardsPanel state={state} />
 
       <Panel
         title="Aventura exterior (cartas)"

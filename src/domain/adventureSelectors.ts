@@ -13,11 +13,13 @@ import {
   type ChapterId,
   type FoodOptionId,
   type GiftId,
+  type HomeActivityId,
   type OptionId,
   type OutdoorOptionId,
   type WildcardPool,
 } from '../types/adventure'
-import { HOME_GIFTS, isAccessibleStatus, isDoneStatus } from './adventureRules'
+import { HOME_GIFTS, isAccessibleStatus, isDoneStatus, pendingHomeActivities } from './adventureRules'
+import { breakfastCards, dessertCards, homeCardsForRound } from '../config/mysteryCards'
 
 export const wildcardsAvailable = (s: AdventureState, pool: WildcardPool) =>
   Math.max(0, s[pool].wildcards.granted - s[pool].wildcards.used)
@@ -41,6 +43,50 @@ export function homeProgress(s: AdventureState) {
 /** Regalo desbloqueado pendiente de recibir (para recuperar el flujo tras recargar). */
 export function pendingGift(s: AdventureState, among: readonly GiftId[] = GIFT_IDS): GiftId | null {
   return among.find((g) => s.gifts[g].status === 'UNLOCKED') ?? null
+}
+
+// ───────────── Tarjetas misteriosas (desayuno, casa, postre) ─────────────
+
+export interface HomeRoundView {
+  round: number
+  cardIndex: number
+  cardTitle: string
+  activityId: HomeActivityId
+  status: AdventureState['activities'][ActivityId]['status']
+  giftId: GiftId
+  giftStatus: AdventureState['gifts'][GiftId]['status']
+  revealedAt: string | null
+}
+
+/** Rondas del capítulo en casa para el administrador. */
+export function homeRoundsView(s: AdventureState) {
+  const rounds: HomeRoundView[] = (s.mystery?.homeRounds ?? []).map((r) => ({
+    round: r.round,
+    cardIndex: r.cardIndex,
+    cardTitle: homeCardsForRound(r.round)[r.cardIndex]?.title ?? `Tarjeta ${r.cardIndex + 1}`,
+    activityId: r.activityId,
+    status: s.activities[r.activityId].status,
+    giftId: HOME_GIFTS[r.activityId],
+    giftStatus: s.gifts[HOME_GIFTS[r.activityId]].status,
+    revealedAt: r.revealedAt,
+  }))
+  const done = HOME_ACTIVITY_IDS.filter((a) => isDoneStatus(s.activities[a].status)).length
+  const current = HOME_ACTIVITY_IDS.find((a) => s.activities[a].status === 'IN_PROGRESS') ?? null
+  const chapterDone = isDoneStatus(s.chapters.home.status)
+  return {
+    rounds,
+    /** Ronda en juego (null si el capítulo terminó). */
+    currentRound: chapterDone ? null : Math.min(done + 1, HOME_ACTIVITY_IDS.length),
+    current,
+    pending: pendingHomeActivities(s),
+  }
+}
+
+/** Título de la tarjeta elegida en desayuno o postre (null si no se registró). */
+export function fixedCardTitle(s: AdventureState, id: 'breakfast' | 'dessert'): string | null {
+  const index = s.mystery?.[id === 'breakfast' ? 'breakfastCard' : 'dessertCard']
+  if (index === null || index === undefined) return null
+  return (id === 'breakfast' ? breakfastCards : dessertCards)[index]?.title ?? `Tarjeta ${index + 1}`
 }
 
 // ───────────── Cartas misteriosas ─────────────

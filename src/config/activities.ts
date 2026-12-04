@@ -103,7 +103,7 @@ export const homeActivities: Record<HomeActivityId, HomeActivityConfig> = {
 export interface OptionConfig<Id extends string> {
   id: Id
   name: string
-  /** Nombre creativo (comida) o título misterioso (exterior). */
+  /** Nombre misterioso (comida, visible antes de revelar) o título creativo (exterior). */
   creativeName: string
   hint: string
   description: string
@@ -193,8 +193,8 @@ export const foodOptions: Record<FoodOptionId, OptionConfig<FoodOptionId>> = {
   pizza: {
     id: 'pizza',
     name: 'Pizza',
-    creativeName: 'Una rebanada de felicidad',
-    hint: 'Queso, masa y algo delicioso.',
+    creativeName: 'Un clásico irresistible',
+    hint: 'Algo caliente que podemos compartir.',
     description: 'Pizza para compartir, con todo el queso que se te antoje.',
     durationMinutes: null,
     illustration: 'pizza',
@@ -207,8 +207,8 @@ export const foodOptions: Record<FoodOptionId, OptionConfig<FoodOptionId>> = {
   sushi: {
     id: 'sushi',
     name: 'Sushi',
-    creativeName: 'Un pequeño viaje a Japón',
-    hint: 'Pequeños bocados de felicidad.',
+    creativeName: 'Un viaje inesperado',
+    hint: 'Una combinación de sabores de tierras lejanas.',
     description: 'Rollos, palillos y un pequeño viaje a Japón sin salir de Cuernavaca.',
     durationMinutes: null,
     illustration: 'sushi',
@@ -221,8 +221,8 @@ export const foodOptions: Record<FoodOptionId, OptionConfig<FoodOptionId>> = {
   kfc: {
     id: 'kfc',
     name: 'KFC',
-    creativeName: 'Algo crujiente',
-    hint: 'Una deliciosa combinación de pollo y sabor.',
+    creativeName: 'Una sorpresa crujiente',
+    hint: 'El secreto está en su textura.',
     description: 'Pollo crujiente para recuperar energías después de tanta aventura.',
     durationMinutes: null,
     illustration: 'fried-chicken',
@@ -236,7 +236,7 @@ export const foodOptions: Record<FoodOptionId, OptionConfig<FoodOptionId>> = {
     id: 'carls-jr',
     name: "Carl's Jr.",
     creativeName: 'Un gran antojo',
-    hint: 'Una hamburguesa para disfrutar.',
+    hint: 'Varias capas de felicidad.',
     description: 'Una hamburguesa grande, papas y un antojo bien merecido.',
     durationMinutes: null,
     illustration: 'burger',
@@ -249,8 +249,8 @@ export const foodOptions: Record<FoodOptionId, OptionConfig<FoodOptionId>> = {
   wings: {
     id: 'wings',
     name: 'Alitas',
-    creativeName: 'Un toque de sabor',
-    hint: 'Muchas salsas y mucho sabor.',
+    creativeName: 'Una explosión de sabor',
+    hint: 'Tú decides qué tan atrevido será el sabor.',
     description: 'Alitas con tus salsas favoritas, para chuparse los dedos.',
     durationMinutes: null,
     illustration: 'wings',

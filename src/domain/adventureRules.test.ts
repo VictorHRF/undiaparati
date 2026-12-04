@@ -298,3 +298,83 @@ describe('Escenario 20 — reinicio y acciones administrativas', () => {
     expect(done.chapters.home.status).toBe('SKIPPED')
   })
 })
+
+describe('Tarjetas misteriosas', () => {
+  const toHome = (): AdventureState =>
+    run([{ type: 'START_ADVENTURE' }, { type: 'REVEAL_FIXED_ACTIVITY', activityId: 'breakfast', cardIndex: 1 }, { type: 'COMPLETE_ACTIVITY', activityId: 'breakfast' }])
+
+  it('desayuno: cualquiera de las tres tarjetas revela los chilaquiles y guarda la tarjeta', () => {
+    for (const cardIndex of [0, 1, 2]) {
+      const s = run([{ type: 'START_ADVENTURE' }, { type: 'REVEAL_FIXED_ACTIVITY', activityId: 'breakfast', cardIndex }])
+      expect(s.currentActivityId).toBe('breakfast')
+      expect(s.activities.breakfast.status).toBe('IN_PROGRESS')
+      expect(s.mystery!.breakfastCard).toBe(cardIndex)
+      expect(wildcardsAvailable(s, 'outdoor') + wildcardsAvailable(s, 'lunch')).toBe(3)
+      expectError(s, { type: 'REVEAL_FIXED_ACTIVITY', activityId: 'breakfast', cardIndex: (cardIndex + 1) % 3 }, 'ALREADY_DONE')
+    }
+  })
+
+  it('casa: tres rondas sin repetir, con su regalo y el orden real', () => {
+    let s = toHome()
+    const picked: HomeActivityId[] = []
+    for (let round = 1; round <= 3; round++) {
+      const pendingBefore = HOME_ACTIVITY_IDS.filter((a) => !picked.includes(a))
+      s = applyAction(s, { type: 'DRAW_HOME_ACTIVITY', cardIndex: round % 3 }, ctx())
+      const id = s.currentActivityId as HomeActivityId
+      expect(pendingBefore).toContain(id)
+      expect(s.mystery!.homeRounds.at(-1)).toMatchObject({ round, cardIndex: round % 3, activityId: id })
+      expectError(s, { type: 'DRAW_HOME_ACTIVITY', cardIndex: 0 }, 'ACTIVITY_IN_PROGRESS')
+      s = applyAction(s, { type: 'COMPLETE_ACTIVITY', activityId: id }, ctx())
+      picked.push(id)
+      const gift = { 'ping-pong': 'board-game', massage: 'crocs', 'mario-kart': 'mario-keychain' }[id] as 'crocs'
+      expect(s.gifts[gift].status).toBe('UNLOCKED')
+      s = applyAction(s, { type: 'RECEIVE_GIFT', giftId: gift }, ctx())
+    }
+    expect(new Set(picked).size).toBe(3)
+    expect(s.home.order).toEqual(picked)
+    expect(s.chapters.home.status).toBe('COMPLETED')
+    expect(homeProgress(s)).toEqual({ completed: 3, total: 3, giftsReceived: 3 })
+    expectError(s, { type: 'DRAW_HOME_ACTIVITY', cardIndex: 0 }, 'ALREADY_DONE')
+  })
+
+  it('casa: la tercera ronda siempre revela la última pendiente', () => {
+    let s = toHome()
+    s = applyAction(s, { type: 'DRAW_HOME_ACTIVITY', cardIndex: 0 }, { ...ctx(), pickHome: () => 'massage' })
+    s = applyAction(s, { type: 'COMPLETE_ACTIVITY', activityId: 'massage' }, ctx())
+    s = applyAction(s, { type: 'DRAW_HOME_ACTIVITY', cardIndex: 0 }, { ...ctx(), pickHome: (p) => p[p.length - 1] })
+    s = applyAction(s, { type: 'COMPLETE_ACTIVITY', activityId: s.currentActivityId! }, ctx())
+    for (const cardIndex of [0, 1, 2]) {
+      const last = applyAction(s, { type: 'DRAW_HOME_ACTIVITY', cardIndex }, ctx())
+      expect(last.currentActivityId).toBe('ping-pong')
+    }
+  })
+
+  it('el sorteo nunca acepta una actividad ya terminada', () => {
+    let s = toHome()
+    s = applyAction(s, { type: 'DRAW_HOME_ACTIVITY', cardIndex: 0 }, { ...ctx(), pickHome: () => 'massage' })
+    s = applyAction(s, { type: 'COMPLETE_ACTIVITY', activityId: 'massage' }, ctx())
+    expect(() => applyAction(s, { type: 'DRAW_HOME_ACTIVITY', cardIndex: 0 }, { ...ctx(), pickHome: () => 'massage' })).toThrow(DomainError)
+  })
+
+  it('valida el índice de tarjeta', () => {
+    const s = toHome()
+    for (const cardIndex of [-1, 3, 0.5, Number.NaN]) expectError(s, { type: 'DRAW_HOME_ACTIVITY', cardIndex }, 'INVALID_ACTION')
+    expectError(s, { type: 'DRAW_HOME_ACTIVITY', cardIndex: '1' } as never, 'INVALID_ACTION')
+  })
+
+  it('estados anteriores sin «mystery» se completan al usarse y pasan la validación', () => {
+    const legacy = createInitialState() as Partial<AdventureState>
+    delete legacy.mystery
+    expect(parseAdventureState(legacy)).not.toBeNull()
+    const s = run([{ type: 'START_ADVENTURE' }, { type: 'REVEAL_FIXED_ACTIVITY', activityId: 'breakfast', cardIndex: 0 }], legacy as AdventureState)
+    expect(s.mystery).toEqual({ breakfastCard: 0, dessertCard: null, homeRounds: [] })
+    const plain = run([{ type: 'START_ADVENTURE' }, { type: 'REVEAL_FIXED_ACTIVITY', activityId: 'breakfast' }], legacy as AdventureState)
+    expect(plain.mystery).toBeUndefined()
+  })
+
+  it('el esquema rechaza tarjetas o rondas inválidas', () => {
+    const base = createInitialState()
+    expect(parseAdventureState({ ...base, mystery: { ...base.mystery, dessertCard: 5 } })).toBeNull()
+    expect(parseAdventureState({ ...base, mystery: { ...base.mystery, homeRounds: [{ round: 1, cardIndex: 0, activityId: 'lunch', revealedAt: null }] } })).toBeNull()
+  })
+})

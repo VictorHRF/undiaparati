@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { motion } from 'motion/react'
+import { useRef, useState } from 'react'
 import { FOOD_OPTION_IDS, type AdventureState, type FoodOptionId } from '../../types/adventure'
 import { messages } from '../../config/messages'
 import { foodOptions } from '../../config/activities'
@@ -10,17 +9,24 @@ import { useLocalStep } from '../../hooks/useLocalStep'
 import { Button } from '../common/Button'
 import { ConfirmationDialog } from '../common/ConfirmationDialog'
 import { Notice } from '../common/States'
-import { celebrate } from '../common/celebrate'
+import { celebrate, celebrateAfterReveal } from '../common/celebrate'
 import { ArtOrPhoto, Illustration } from '../illustrations/Illustration'
-import { ChapterShell, DetailsBlock, ErrorLine, FlipCard, Paragraphs, PhotoPrompt, WildcardCounter } from '../adventure/pieces'
+import { ChapterShell, DetailsBlock, ErrorLine, Paragraphs, PhotoPrompt, WildcardCounter } from '../adventure/pieces'
+import { MysteryCardSelector } from '../mystery/MysteryCardSelector'
+import { foodCardLooks } from '../../config/mysteryCards'
 import { ChapterDone } from './ChapterDone'
 
-/** Capítulo 5: ella decide la comida; un comodín permite cambiar una vez. */
+/**
+ * Capítulo 5 (HINT_BASED): cada tarjeta es una opción real que solo muestra su
+ * nombre misterioso y su pista; al elegirla se revela. Un comodín permite cambiar.
+ */
 export function ChoiceChapter({ state }: { state: AdventureState }) {
   const { run, pending, error } = useAction()
   const [photoStep, setPhotoStep] = useLocalStep<'show'>('photos:lunch')
-  const [changeMode, setChangeMode] = useState(false)
+  /** Opción vigente al entrar en «cambiar con comodín» (null = no se está cambiando). */
+  const [changingFrom, setChangingFrom] = useState<FoodOptionId | null>(null)
   const [confirmChange, setConfirmChange] = useState<FoodOptionId | null>(null)
+  const pendingChange = useRef<((ok: boolean) => void) | null>(null)
   const [confirmFinal, setConfirmFinal] = useState(false)
   const l = state.lunch
   const available = wildcardsAvailable(state, 'lunch')
@@ -80,16 +86,34 @@ export function ChoiceChapter({ state }: { state: AdventureState }) {
     )
   }
 
-  const options = FOOD_OPTION_IDS.filter((id) => !state.disabledFoodOptions.includes(id) || id === selected)
+  // Índices estables sobre FOOD_OPTION_IDS: cada tarjeta conserva su opción y su pista.
+  const cards = FOOD_OPTION_IDS.map((id) => ({ title: foodOptions[id].creativeName, hint: foodOptions[id].hint, ...foodCardLooks[id] }))
+  const hidden = FOOD_OPTION_IDS.flatMap((id, i) => (state.disabledFoodOptions.includes(id) ? [i] : []))
+  const enabledCount = FOOD_OPTION_IDS.length - hidden.length
+  const revealed = !!selected && !selectedDisabled && selected !== changingFrom
+  const selectedIndex = selected ? FOOD_OPTION_IDS.indexOf(selected) : null
+  const currentIndex = changingFrom ? FOOD_OPTION_IDS.indexOf(changingFrom) : -1
 
-  function onTap(id: FoodOptionId) {
-    if (pending || id === selected || state.disabledFoodOptions.includes(id)) return
-    if (!selected || selectedDisabled) {
-      void run({ type: 'SELECT_FOOD', optionId: id }).then((r) => r.ok && celebrate('small'))
-      return
+  async function onSelect(index: number): Promise<boolean> {
+    const id = FOOD_OPTION_IDS[index]
+    if (changingFrom && !selectedDisabled) {
+      // Cambio con comodín: primero se confirma; cancelar no consume nada.
+      return new Promise<boolean>((resolve) => {
+        pendingChange.current = resolve
+        setConfirmChange(id)
+      })
     }
-    if (changeMode && available > 0) setConfirmChange(id)
+    const res = await run({ type: 'SELECT_FOOD', optionId: id })
+    if (res.ok) celebrateAfterReveal('small')
+    return res.ok
   }
+
+  function settleChange(ok: boolean) {
+    pendingChange.current?.(ok)
+    pendingChange.current = null
+  }
+
+  const shown = selected ? foodOption(state, selected) : null
 
   return (
     <ChapterShell chapterId="lunch">
@@ -98,87 +122,84 @@ export function ChoiceChapter({ state }: { state: AdventureState }) {
         <WildcardCounter available={available} total={l.wildcards.granted} label="Comodín" />
       </div>
       {selectedDisabled && <Notice tone="warn">{messages.lunch.disabledSelected}</Notice>}
-      {changeMode && <p className="text-center font-medium text-rose-deep">Toca la opción a la que quieres cambiar.</p>}
-      {options.length === 0 ? (
+      {!revealed && enabledCount > 0 && (
+        <p className="text-center text-sm font-medium text-rose-deep">{changingFrom ? messages.lunch.changeHint : messages.lunch.pickHint}</p>
+      )}
+      {enabledCount === 0 && !revealed ? (
         <div className="card flex flex-col items-center gap-3 p-6 text-center">
           <Illustration name="plate" className="h-24 w-24" />
           <p className="text-plum">Estamos acomodando las opciones de comida. Espera un momento.</p>
         </div>
       ) : (
-        <ul className="grid grid-cols-2 gap-3">
-          {options.map((id, i) => {
-            const o = foodOptions[id]
-            const isSel = id === selected
-            return (
-              <motion.li key={id} initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.06 }}>
-                <button
-                  type="button"
-                  onClick={() => onTap(id)}
-                  disabled={pending || (!!selected && !selectedDisabled && !changeMode && !isSel)}
-                  aria-pressed={isSel}
-                  aria-label={isSel ? `Elegida: ${o.name}` : `${o.creativeName}. ${o.hint}`}
-                  className={`block w-full rounded-[1.75rem] transition ${isSel ? 'ring-4 ring-gold' : ''} ${changeMode && !isSel ? 'animate-glow' : ''} disabled:opacity-70`}
-                >
-                  <FlipCard
-                    flipped={isSel}
-                    minHeight="min-h-52"
-                    front={
-                      <div className="card flex h-full flex-col items-center justify-center gap-2 p-3 text-center">
-                        <Illustration name={o.illustration} className="h-20 w-20" />
-                        <p className="font-serif text-base leading-tight text-plum">{o.creativeName}</p>
-                        <p className="text-[11px] leading-tight text-plum-soft">{o.hint}</p>
-                      </div>
-                    }
-                    back={
-                      <div className="flex h-full flex-col items-center justify-center gap-2 rounded-[1.75rem] bg-gradient-to-br from-blush to-paper p-3 text-center shadow-lift">
-                        <Illustration name={o.illustration} className="h-20 w-20" backdrop={false} />
-                        <p className="text-[11px] font-semibold uppercase tracking-widest text-rose">¡Elegiste!</p>
-                        <p className="font-serif text-xl text-plum">{o.name}</p>
-                      </div>
-                    }
-                  />
-                </button>
-              </motion.li>
+        <MysteryCardSelector
+          kind="HINT_BASED"
+          cards={cards}
+          columns={2}
+          revealed={revealed}
+          selectedIndex={selectedIndex}
+          hiddenIndexes={hidden}
+          disabledIndexes={currentIndex >= 0 ? [currentIndex] : []}
+          pending={pending}
+          testIdPrefix="lunch-card"
+          ariaLabel="Opciones misteriosas de comida"
+          onSelect={onSelect}
+          reveal={
+            shown && (
+              <div className="card flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-rose">{shown.creativeName}</p>
+                <ArtOrPhoto imageUrl={shown.imageUrl} illustration={shown.illustration} alt={shown.name} className="h-32 w-32" />
+                <h2 className="text-2xl text-plum">{shown.name}</h2>
+                <p className="text-plum-soft text-balance">{shown.description}</p>
+                <div className="w-full">
+                  <DetailsBlock venue={shown.venue} address={shown.address} mapsUrl={shown.mapsUrl} duration={null} />
+                </div>
+              </div>
             )
-          })}
-        </ul>
+          }
+        />
       )}
 
-      {selected && !selectedDisabled && (
+      {revealed && selected && (
         <div className="flex flex-col gap-2">
           <Button size="lg" block loading={pending && confirmFinal} onClick={() => setConfirmFinal(true)}>
             {messages.lunch.confirmButton}
           </Button>
-          {canChangeFood(state) && !changeMode && (
-            <Button variant="secondary" block disabled={pending} onClick={() => setChangeMode(true)}>
+          {canChangeFood(state) && enabledCount > 1 && (
+            <Button variant="secondary" block disabled={pending} onClick={() => setChangingFrom(selected)}>
               Cambiar de opción (usar comodín)
             </Button>
           )}
-          {changeMode && (
-            <Button variant="ghost" block onClick={() => setChangeMode(false)}>
-              Mejor me quedo con {foodOptions[selected].name}
-            </Button>
-          )}
         </div>
+      )}
+      {changingFrom && !revealed && selected && (
+        <Button variant="ghost" block disabled={pending || !!confirmChange} onClick={() => setChangingFrom(null)}>
+          Mejor me quedo con {foodOptions[selected].name}
+        </Button>
       )}
       <ErrorLine message={error} />
 
       <ConfirmationDialog
         open={!!confirmChange}
-        title={confirmChange ? `¿Cambiar a ${foodOptions[confirmChange].name}?` : ''}
+        title={confirmChange ? `¿Cambiar a «${foodOptions[confirmChange].creativeName}»?` : ''}
         confirmLabel="Sí, usar mi comodín"
         cancelLabel="Cancelar"
         loading={pending}
-        onCancel={() => setConfirmChange(null)}
+        onCancel={() => {
+          setConfirmChange(null)
+          settleChange(false)
+        }}
         onConfirm={async () => {
           if (!confirmChange) return
           const res = await run({ type: 'CHANGE_FOOD_SELECTION', optionId: confirmChange })
           setConfirmChange(null)
-          setChangeMode(false)
-          if (res.ok) celebrate('small')
+          settleChange(res.ok)
+          if (res.ok) {
+            setChangingFrom(null)
+            celebrateAfterReveal('small')
+          }
         }}
       >
-        Usarás tu comodín gastronómico y la nueva opción reemplazará a {selected ? foodOptions[selected].name : 'la anterior'}.
+        Usarás tu comodín gastronómico. Descubrirás qué se esconde detrás de esta tarjeta y reemplazará a {selected ? foodOptions[selected].name : 'la anterior'}.
       </ConfirmationDialog>
 
       <ConfirmationDialog
