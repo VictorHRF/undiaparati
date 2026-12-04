@@ -15,7 +15,7 @@ export const messages = {
     continueButton: 'Continuar nuestra aventura',
     firstGiftTitle: 'Tu primer regalo',
     firstGiftText:
-      'Las flores y la tarjeta que tienes en tus manos son el comienzo. Guárdalas bien: son el primer regalo de hoy.',
+      'Las flores que tienes en tus manos son el comienzo. Guárdalas bien: son el primer regalo de hoy.',
   },
   breakfast: {
     intro: 'La primera aventura de hoy comienza con algo delicioso, preparado especialmente para ti.',
@@ -25,13 +25,13 @@ export const messages = {
   },
   home: {
     intro:
-      'Tres pequeñas aventuras te esperan aquí, en nuestro pequeño mundo. Las viviremos todas, pero cada tarjeta guarda un secreto: deja que ellas decidan el orden.',
+      'Tres pequeñas aventuras te esperan aquí, en nuestro pequeño mundo. Cada tarjeta guarda un secreto: deja que ellas decidan el orden.',
     /** {round} y {total} se sustituyen por la ronda actual y el total. */
     roundLabel: 'Ronda {round} de {total}',
     pickHint: 'Elige una tarjeta para descubrir nuestra siguiente aventura.',
     rewardHint: 'Al terminarla, hay una recompensa esperándote.',
     finishButton: '¡Terminamos!',
-    chapterDone: '¡Completaste las tres aventuras de casa! Es hora de salir a descubrir Cuernavaca.',
+    chapterDone: '¡Completaste las tres aventuras con éxito!',
   },
   outdoor: {
     /** {count} se sustituye por el número de actividades disponibles. */

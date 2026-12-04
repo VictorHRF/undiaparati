@@ -35,7 +35,7 @@ export const gifts: Record<GiftId, GiftConfig> = {
   crocs: {
     id: 'crocs',
     name: 'Crocs',
-    message: 'Porque después de tantos días de trabajo, tus pies también merecen que los consientan.',
+    message: 'Porque tus pies también merecen que los consientan.',
     activityId: 'massage',
     conditionLabel: 'Completar masaje',
     illustration: 'gift-clogs',

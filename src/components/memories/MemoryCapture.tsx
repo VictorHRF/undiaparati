@@ -78,7 +78,7 @@ export function MemoryCapture({
       {busy && <p className="text-center text-sm text-plum-soft">Preparando tus fotos…</p>}
       {result && result.added > 0 && (
         <Notice tone="success">
-          {result.added === 1 ? '¡Foto guardada en el álbum!' : `¡${result.added} fotos guardadas en el álbum!`} Se subirán aunque se vaya la señal.
+          {result.added === 1 ? '¡Foto guardada en el álbum!' : `¡${result.added} fotos guardadas en el álbum!`}
         </Notice>
       )}
       {result?.errors.map((e) => (

@@ -105,7 +105,7 @@ export const itinerary: { time: string; label: string; chapterId: ChapterId | nu
   { time: '10:15', label: 'Primera actividad en casa', chapterId: 'home' },
   { time: '11:00', label: 'Segunda actividad en casa', chapterId: 'home' },
   { time: '11:30', label: 'Tercera actividad en casa', chapterId: 'home' },
-  { time: '12:00', label: 'Salida a Cuernavaca y actividad exterior', chapterId: 'outdoor' },
+  { time: '12:00', label: 'Salida actividad exterior', chapterId: 'outdoor' },
   { time: '15:00', label: 'Comida', chapterId: 'lunch' },
   { time: '16:30', label: 'Postre: helado en Pastelería La Esperanza', chapterId: 'dessert' },
   { time: '17:30', label: 'Regreso a casa de Yani y celebración familiar', chapterId: 'final' },
